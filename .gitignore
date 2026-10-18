@@ -1,0 +1,64 @@
+# Unreal Engine: generated files (also applies inside Plugins/)
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+Packaged/
+StagedBuilds/
+Build/Receipts/
+Build/Windows/FileOpenOrder/
+*.sln
+*.suo
+*.user
+*.VC.db
+*.VC.opendb
+*.opensdf
+*.sdf
+*.pdb
+
+# IDE, machine-specific editor layouts and assistant configuration
+.vs/
+.vscode/
+.idea/
+.codex/
+.codex-finalizer/
+.cursor/
+.gemini/
+/.mcp.json
+/Config/Layouts/
+/Config/DefaultEditorPerProjectUserSettings.ini
+
+# Credentials and local environment (never publish)
+.env
+.env.*
+!.env.example
+*.local.ini
+*.pem
+*.key
+
+# Local backups and document-rendering work directories
+/Backups/
+/.pptx_build/
+/.pptx_output/
+/ppt_render/
+/mor_docs_work/
+/qa_*/
+/artifact_text.txt
+/runs.txt
+
+# Python / Node caches
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+node_modules/
+
+# OS and temporary files
+.DS_Store
+Thumbs.db
+Desktop.ini
+*.log
+*.tmp
+*.temp
+*.bak
+*~

@@ -1,0 +1,36 @@
+"""Compensate only attack magnetism, not walking, roll or knockback."""
+import unreal
+exec(open(r'D:/GAMES/ChumBell/ChumBell/Scripts/rebuild_corridor_sewer.py',encoding='utf-8').read())
+
+def install_anchor():
+    P=PLAYER
+    arm=component(P,'CameraBoom');arm.set_editor_property('absolute_rotation',True)
+    for key in ['inherit_pitch','inherit_yaw','inherit_roll']:arm.set_editor_property(key,False)
+    for n in ['AttackCameraCompensation','AttackCameraBaseOffset']:assert B.add_member_variable(P,n,'FVector','(X=0,Y=0,Z=0)')
+    for name,params in [('CacheAttackCamera',[]),('CompensateAttackStep',[('Displacement','FVector')]),('UpdateAttackCamera',[('DeltaSeconds','float')])]:
+        assert B.create_function_graph(P,name)
+        for key,kind in params:assert B.add_function_parameter(P,name,key,kind,False)
+    g=Graph(P,'CacheAttackCamera');g.node('entry','function_entry',existing='true');g.node('arm','variable_get',variable='CameraBoom')
+    g.node('offset','member_get',member='TargetOffset',**{'class':'SpringArmComponent'})
+    g.node('base','variable_set',variable='AttackCameraBaseOffset');g.node('clear','variable_set',variable='AttackCameraCompensation');g.val('clear','AttackCameraCompensation','(X=0,Y=0,Z=0)')
+    for a,b in [('entry.then','base.execute'),('arm.CameraBoom','offset.self'),('offset.TargetOffset','base.AttackCameraBaseOffset'),('base.then','clear.execute')]:g.wire(a,b)
+    g.build()
+    g=Graph(P,'CompensateAttackStep');g.node('entry','function_entry',existing='true');g.node('previous','variable_get',variable='AttackCameraCompensation')
+    g.call('sum','KismetMathLibrary','Add_VectorVector');g.node('store','variable_set',variable='AttackCameraCompensation')
+    g.node('base','variable_get',variable='AttackCameraBaseOffset');g.call('subtract','KismetMathLibrary','Subtract_VectorVector')
+    g.node('arm','variable_get',variable='CameraBoom');g.node('target','member_set',member='TargetOffset',**{'class':'SpringArmComponent'})
+    for a,b in [('entry.then','store.execute'),('previous.AttackCameraCompensation','sum.A'),('entry.Displacement','sum.B'),('sum.ReturnValue','store.AttackCameraCompensation'),('store.then','target.execute'),('base.AttackCameraBaseOffset','subtract.A'),('store.Output_Get','subtract.B'),('arm.CameraBoom','target.self'),('subtract.ReturnValue','target.TargetOffset')]:g.wire(a,b)
+    g.build()
+    g=Graph(P,'UpdateAttackCamera');g.node('entry','function_entry',existing='true');g.node('state','variable_get',variable='CombatState');g.call('notattack','KismetMathLibrary','NotEqual_ByteByte');g.val('notattack','B',1);g.node('branch','branch')
+    g.node('old','variable_get',variable='AttackCameraCompensation');g.call('ease','KismetMathLibrary','VInterpTo');g.val('ease','Target','(X=0,Y=0,Z=0)');g.val('ease','InterpSpeed',2.5)
+    g.node('store','variable_set',variable='AttackCameraCompensation');g.node('base','variable_get',variable='AttackCameraBaseOffset');g.call('offset','KismetMathLibrary','Subtract_VectorVector')
+    g.node('arm','variable_get',variable='CameraBoom');g.node('target','member_set',member='TargetOffset',**{'class':'SpringArmComponent'})
+    for a,b in [('entry.then','branch.execute'),('state.CombatState','notattack.A'),('notattack.ReturnValue','branch.Condition'),('branch.then','store.execute'),('old.AttackCameraCompensation','ease.Current'),('entry.DeltaSeconds','ease.DeltaTime'),('ease.ReturnValue','store.AttackCameraCompensation'),('store.then','target.execute'),('base.AttackCameraBaseOffset','offset.A'),('store.Output_Get','offset.B'),('arm.CameraBoom','target.self'),('offset.ReturnValue','target.TargetOffset')]:g.wire(a,b)
+    g.build();unreal.BlueprintEditorLibrary.compile_blueprint(unreal.load_asset(P))
+    ids=refs(P,'InitializePlayerControls');g=Graph(P,'InitializePlayerControls');g.call('CacheCamera',P,'CacheAttackCamera');g.wire(ids['SetViewportMouseCaptureMode_13']+'.then','CacheCamera.execute');g.build()
+    ids=refs(P,'TryAttackStep');g=Graph(P,'TryAttackStep');g.call('MovedDelta','KismetMathLibrary','Subtract_VectorVector');g.call('Anchor',P,'CompensateAttackStep')
+    for a,b in [(ids['K2_GetActorLocation_16']+'.ReturnValue','MovedDelta.A'),(ids['Get_AttackStepOrigin_15']+'.AttackStepOrigin','MovedDelta.B'),('MovedDelta.ReturnValue','Anchor.Displacement'),(ids['K2_SetActorLocation_14']+'.then','Anchor.execute'),('Anchor.then',ids['result_3']+'.execute')]:g.wire(a,b)
+    g.build()
+    ids=refs(P,'UpdateAttackInput');g=Graph(P,'UpdateAttackInput');g.call('EaseCamera',P,'UpdateAttackCamera');g.wire(ids['UpdateAttackBuffer_10']+'.then','EaseCamera.execute');g.wire(ids['entry']+'.DeltaSeconds','EaseCamera.DeltaSeconds');g.build()
+    ids=refs(P,'FinishAttack');B.set_node_pin_value(P,'FinishAttack',ids['SetRootMotionMode_4'],'Value','IgnoreRootMotion')
+    unreal.BlueprintEditorLibrary.compile_blueprint(unreal.load_asset(P));unreal.EditorAssetLibrary.save_asset(P,False)
